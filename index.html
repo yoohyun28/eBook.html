@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Report to Ebook</title>
+<style>
+:root{--bg:#F3F4F6;--card:#fff;--text:#1F2937;--sub:#6B7280;--line:#E5E7EB;--blue:#2563EB;--blue-d:#1D4ED8;--err:#B91C1C}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:system-ui,-apple-system,"Segoe UI","Noto Sans KR",Roboto,sans-serif;background:var(--bg);color:var(--text);overflow-x:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible,.drop:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+[hidden]{display:none!important}
+
+/* ---------- Home / loader ---------- */
+#home{min-height:100%;display:flex;align-items:center;justify-content:center;padding:24px}
+.panel{width:100%;max-width:560px;text-align:center}
+h1{font-size:clamp(28px,5vw,40px);margin:0 0 8px;letter-spacing:-.02em}
+.lead{color:var(--sub);margin:0 0 28px}
+.drop{background:var(--card);border:2px dashed #CBD5E1;border-radius:14px;padding:44px 24px;transition:border-color .15s,background .15s,transform .1s}
+.drop.over{border-color:var(--blue);background:#EFF6FF}
+.drop:active{transform:scale(.99)}
+.drop svg{width:40px;height:40px;stroke:var(--sub);fill:none;stroke-width:1.6;margin-bottom:10px}
+.btn{background:var(--blue);color:#fff;border:0;border-radius:8px;padding:11px 22px;font-weight:600}
+.btn:hover{background:var(--blue-d)}
+.btn.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
+.btn.ghost:hover{background:var(--bg)}
+.hint{color:var(--sub);font-size:14px;margin:14px 0 0}
+.priv{color:var(--sub);font-size:13px;margin-top:22px}
+.err{margin-top:16px;padding:12px 14px;border:1px solid #FECACA;background:#FEF2F2;color:var(--err);border-radius:8px;font-size:14px}
+#loader{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:36px 28px}
+#loader .fn{font-weight:600;word-break:break-all}
+#loader .st{color:var(--sub);margin:8px 0 18px}
+.bar{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin-bottom:20px}
+.bar i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+.bar.indet i{width:35%;animation:slide 1.1s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+
+/* ---------- Reader ---------- */
+#reader{height:100%;display:flex;flex-direction:column;background:var(--bg)}
+.top,.bottom{display:flex;align-items:center;gap:6px;padding:8px 12px;background:rgba(255,255,255,.92);flex:none}
+.top{border-bottom:1px solid var(--line)}
+.bottom{border-top:1px solid var(--line);flex-wrap:wrap;justify-content:center}
+.sp{flex:1}
+.tb{min-width:40px;height:40px;border:1px solid var(--line);background:#fff;border-radius:8px;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.tb:hover:not(:disabled){background:var(--bg)}
+.tb:disabled{opacity:.35;cursor:default}
+.zl{min-width:48px;text-align:center;font-size:14px;color:var(--sub)}
+.ttl{font-size:14px;color:var(--sub);max-width:30vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#stage{flex:1;min-height:0;overflow:auto;display:flex}
+#slot{margin:auto;flex:none;filter:drop-shadow(0 14px 22px rgba(15,23,42,.18))}
+.pg{background:#fff;overflow:hidden}
+.pg canvas{display:block;width:100%;height:100%;object-fit:contain}
+.pg.cv{box-shadow:inset 5px 0 6px -3px rgba(0,0,0,.25),inset -2px 0 0 #D1D5DB}
+.pgin{display:flex;align-items:center;gap:6px;font-size:15px}
+.pgin input{width:64px;height:40px;text-align:center;border:1px solid var(--line);border-radius:8px;font:inherit}
+.pgin input.bad{border-color:var(--err);animation:sh .25s}
+@keyframes sh{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.prog{width:100%;height:4px;background:var(--line);border-radius:2px;overflow:hidden;order:9}
+.prog i{display:block;height:100%;width:0;background:var(--blue);transition:width .3s}
+#toast{position:fixed;left:50%;bottom:88px;transform:translateX(-50%);background:#111827;color:#fff;padding:9px 16px;border-radius:8px;font-size:14px;z-index:9}
+@media (max-width:600px){.ttl,.lbl{display:none}.tb{min-width:44px;height:44px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===== Home + loading ===== -->
+<main id="home"><div class="panel">
+  <h1>Report to Ebook</h1>
+  <p class="lead">Turn your PDF reports into an interactive flipbook.</p>
+  <div id="upload">
+    <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a PDF file">
+      <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 17v-6m-3 3 3-3 3 3"/></svg>
+      <div><button class="btn" id="choose" type="button">Choose PDF</button></div>
+      <p class="hint">or drag and drop a PDF here<br>PDF only · up to 50MB · up to 200 pages</p>
+    </div>
+    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    <div class="err" id="err" role="alert" hidden></div>
+    <p class="priv">Your PDF is processed locally in your browser and is not uploaded to our server.</p>
+  </div>
+  <div id="loader" hidden>
+    <div class="fn" id="lfn"></div>
+    <div class="st" id="lst" aria-live="polite"></div>
+    <div class="bar indet" id="lbar"><i></i></div>
+    <button class="btn ghost" id="cancel" type="button">Cancel</button>
+  </div>
+</div></main>
+
+<!-- ===== Reader ===== -->
+<section id="reader" hidden>
+  <div class="top">
+    <button class="tb" id="back" title="Back to home"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg><span class="lbl">New PDF</span></button>
+    <span class="ttl" id="ttl"></span>
+    <span class="sp"></span>
+    <button class="tb" id="zo" title="Zoom out" aria-label="Zoom out">−</button>
+    <span class="zl" id="zl">100%</span>
+    <button class="tb" id="zi" title="Zoom in" aria-label="Zoom in">+</button>
+    <button class="tb" id="fs" title="Fullscreen"><span id="fst">⛶</span></button>
+  </div>
+  <div id="stage"><div id="slot"></div></div>
+  <div class="bottom">
+    <button class="tb" id="prev" title="Previous page">‹ <span class="lbl">Prev</span></button>
+    <label class="pgin"><input id="pin" inputmode="numeric" aria-label="Page number"> / <span id="tot"></span></label>
+    <button class="tb" id="next" title="Next page"><span class="lbl">Next</span> ›</button>
+    <div class="prog" role="progressbar" aria-label="Reading progress"><i id="prog"></i></div>
+  </div>
+</section>
+<div id="toast" hidden></div>
+
+<!-- ===== Third-party libraries (pinned versions) ===== -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/page-flip@2.0.7/dist/js/page-flip.browser.js"></script>
+<script>
+"use strict";
+/* =========================================================
+   Constants & state
+   ========================================================= */
+const MAX_BYTES = 50*1024*1024, MAX_PAGES = 200, NEAR = 3;
+const PDF_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
+const $ = id => document.getElementById(id);
+const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const lowEnd = (navigator.hardwareConcurrency||4) < 4;
+let S = null;            // current document session (null on home)
+let token = 0;           // increments on every open/reset to cancel stale async work
+
+/* =========================================================
+   UI helpers
+   ========================================================= */
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>t.hidden=true,2200); }
+function showErr(msg){ const e=$("err"); e.textContent=msg; e.hidden=!msg; }
+function view(name){ $("home").hidden = name==="reader"; $("reader").hidden = name!=="reader";
+  $("upload").hidden = name!=="upload"; $("loader").hidden = name!=="loader"; }
+function stageMsg(msg, pct){ $("lst").textContent=msg; const b=$("lbar");
+  if(pct==null){ b.classList.add("indet"); b.firstChild.style.width=""; }
+  else { b.classList.remove("indet"); b.firstChild.style.width=pct+"%"; } }
+
+/* =========================================================
+   PDF.js worker (fetched as Blob so it also works from file://)
+   ========================================================= */
+let workerReady = null;
+function initWorker(){
+  if(!workerReady) workerReady = (async()=>{
+    try{
+      const r = await fetch(PDF_BASE+"pdf.worker.min.js"); if(!r.ok) throw 0;
+      const b = new Blob([await r.text()],{type:"text/javascript"});
+      pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(b);
+    }catch(e){ pdfjsLib.GlobalWorkerOptions.workerSrc = PDF_BASE+"pdf.worker.min.js"; }
+  })();
+  return workerReady;
+}
+
+/* =========================================================
+   Open file: validate → parse → build book
+   ========================================================= */
+async function openFile(file){
+  reset(); const my = ++token; showErr("");
+  const fail = m => { if(my!==token) return; reset(); view("upload"); showErr(m); };
+  if(!window.pdfjsLib || !window.St){ return fail("Required libraries could not be loaded. Check your internet connection and reload."); }
+  const okName = /\.pdf$/i.test(file.name), okMime = !file.type || file.type==="application/pdf";
+  if(!okName || !okMime) return fail("Please select a PDF file.");
+  if(file.size===0) return fail("The file is empty. Please select another PDF.");
+  if(file.size>MAX_BYTES) return fail("The file is larger than 50MB.");
+
+  view("loader"); $("lfn").textContent=file.name;
+  try{
+    stageMsg("Reading PDF file…");
+    await initWorker();
+    const data = new Uint8Array(await file.arrayBuffer());
+    if(my!==token) return;
+    if(String.fromCharCode(...data.subarray(0,1024)).indexOf("%PDF")<0) return fail("Please select a PDF file.");
+
+    stageMsg("Parsing PDF pages…");
+    const task = pdfjsLib.getDocument({data});
+    S = {pdf:null, task, pages:[], my, n:0, ar:.707, zoom:1, busy:false, flip:null, fn:file.name};
+    let pdf;
+    try{ pdf = await task.promise; }
+    catch(e){ return fail(e && e.name==="PasswordException" ? "This PDF is password-protected or cannot be opened." : "This PDF is password-protected or cannot be opened."); }
+    if(my!==token){ pdf.destroy(); return; }
+    S.pdf=pdf; S.n=pdf.numPages;
+    if(S.n<1) return fail("Unable to render this PDF. Please try another file.");
+    if(S.n>MAX_PAGES) return fail("This PDF contains more than 200 pages.");
+    $("lfn").textContent = file.name+" · "+S.n+(S.n===1?" page":" pages");
+
+    const p1 = await pdf.getPage(1); const vp=p1.getViewport({scale:1}); S.ar = vp.width/vp.height;
+    stageMsg("Generating book pages…", 0);
+    for(let i=0;i<S.n;i++){
+      const el=document.createElement("div"); el.className="pg"+(i===0?" cv":""); if(i===0) el.dataset.density="hard";
+      S.pages.push({el,key:null,busy:false});
+      if(i%20===0){ stageMsg("Generating book pages…", Math.round(i/S.n*100)); await new Promise(r=>setTimeout(r)); if(my!==token) return; }
+    }
+    stageMsg("Initializing page flip…");
+    $("ttl").textContent=file.name; $("tot").textContent=S.n;
+    view("reader"); S.slot = $("slot"); S.slot.replaceChildren();
+    buildBook(); if(my!==token) return;
+    await renderAround(0);          // wait for the cover so the first view is not blank
+  }catch(e){
+    console.error(e); fail("Unable to render this PDF. Please try another file.");
+  }
+}
+
+/* =========================================================
+   Book (StPageFlip) + sizing
+   ========================================================= */
+function layout(){
+  const st=$("stage"), sw=st.clientWidth-24, sh=st.clientHeight-24, ar=S.ar;
+  S.portrait = sw<600;
+  const z = S.portrait ? Math.min(S.zoom,1) : S.zoom;  // portrait: zoom-in disabled (would switch the engine to 2-page mode)
+  let w,h;
+  if(S.portrait){ w=Math.min(sw, sh*ar); h=w/ar; }
+  else { w=Math.min(sw, 2*sh*ar); h=w/(2*ar); }
+  w=Math.max(160,w*z); h=Math.max(100,h*z);
+  S.slot.style.width=w+"px"; S.slot.style.height=h+"px";
+  S.pw = S.portrait ? w : w/2;
+}
+function buildBook(){
+  const host=document.createElement("div"); host.style.cssText="width:100%;height:100%"; S.slot.appendChild(host);
+  layout();
+  const base = 400, hgt = Math.round(base/S.ar);
+  const pf = new St.PageFlip(host,{
+    width:base, height:hgt, size:"stretch", minWidth:300, maxWidth:2400, minHeight:200, maxHeight:3200,
+    showCover:true, usePortrait:true, mobileScrollSupport:false,
+    drawShadow:true, maxShadowOpacity: lowEnd?.35:.6, flippingTime: reduce?250:850, startPage:0
+  });
+  S.flip=pf; S.host=host;
+  (pf.loadFromHTML||pf.loadFromHtml).call(pf,S.pages.map(p=>p.el));
+  pf.on("flip", e=>{ S.cur=e.data; sync(); renderAround(S.cur); });
+  pf.on("changeState", e=>{ S.busy = e.data!=="read"; });
+  pf.on("changeOrientation", ()=>{ sync(); renderAround(S.cur||0,true); });
+  S.cur=0; sync();
+}
+function sync(){
+  const i = S.flip.getCurrentPageIndex(); S.cur=i;
+  const land = S.flip.getOrientation()==="landscape";
+  const shown = Math.min(S.n, i + (land && i>0 ? 2 : 1));
+  const pin=$("pin"); if(document.activeElement!==pin) pin.value=i+1;
+  $("prog").style.width = (shown/S.n*100)+"%";
+  $("prev").disabled = i<=0; $("next").disabled = shown>=S.n;
+}
+
+/* =========================================================
+   On-demand page rendering with limited cache
+   ========================================================= */
+async function renderPage(i, force){
+  const pg=S.pages[i], my=S.my; if(!pg) return;
+  const dpr=Math.min(window.devicePixelRatio||1, lowEnd?1.25:2);
+  const key=Math.round(S.pw*dpr/50)*50;
+  if(pg.busy || (!force && pg.key===key)) return;
+  pg.busy=true;
+  try{
+    const page=await S.pdf.getPage(i+1); if(my!==token) return;
+    const base=page.getViewport({scale:1});
+    let sc=(S.pw*dpr)/base.width; sc=Math.min(sc, 3500/Math.max(base.width,base.height)); // cap canvas size
+    const vp=page.getViewport({scale:sc});
+    const c=document.createElement("canvas"); c.width=Math.floor(vp.width); c.height=Math.floor(vp.height);
+    await page.render({canvasContext:c.getContext("2d"), viewport:vp}).promise;
+    if(my!==token) return;
+    pg.el.replaceChildren(c); pg.key=key; page.cleanup();
+  }catch(e){ if(my===token) console.warn("render",i,e); }
+  finally{ pg.busy=false; }
+}
+async function renderAround(c, force){
+  if(!S) return; const my=S.my;
+  const want=[]; for(let d=0; d<=NEAR; d++){ [c+d,c-d].forEach(i=>{ if(i>=0&&i<S.n&&!want.includes(i)) want.push(i); }); }
+  const first = renderPage(want[0], force);
+  want.slice(1).forEach(i=>renderPage(i, force));
+  S.pages.forEach((p,i)=>{ if(Math.abs(i-c)>NEAR+2 && p.key){ p.el.replaceChildren(); p.key=null; } }); // release far pages
+  await first;
+}
+
+/* =========================================================
+   Controls: flip, jump, zoom, fullscreen
+   ========================================================= */
+function next(){ if(S && !S.busy && !$("next").disabled) S.flip.flipNext(); }
+function prev(){ if(S && !S.busy && !$("prev").disabled) S.flip.flipPrev(); }
+function jump(){
+  const pin=$("pin"), v=pin.value.trim();
+  if(!/^\d+$/.test(v) || +v<1 || +v>S.n){ pin.classList.add("bad"); setTimeout(()=>pin.classList.remove("bad"),300); toast("Enter a page from 1 to "+S.n+"."); pin.value=S.cur+1; return; }
+  const idx=+v-1; if(idx===S.cur) return;
+  renderAround(idx); S.flip.flip(idx);
+}
+function setZoom(z){
+  if(!S) return; const max = S.portrait?1:2.5;
+  S.zoom=Math.max(.6,Math.min(max,Math.round(z*10)/10));
+  $("zl").textContent=Math.round(S.zoom*100)+"%"; refit(true);
+  if(S.portrait && z>1) toast("Zoom-in is limited on narrow screens.");
+}
+let rt; function refit(force){
+  if(!S||!S.flip) return; layout(); S.flip.update();
+  clearTimeout(rt); rt=setTimeout(()=>renderAround(S.cur||0,force),180);
+}
+function fsState(){ $("fst").textContent = document.fullscreenElement ? "✕" : "⛶"; $("fs").title = document.fullscreenElement?"Exit fullscreen":"Fullscreen"; }
+async function toggleFs(){
+  try{ if(document.fullscreenElement) await document.exitFullscreen(); else await $("reader").requestFullscreen(); }
+  catch(e){ toast("Fullscreen is not available in this browser."); }
+}
+
+/* =========================================================
+   Cleanup
+   ========================================================= */
+function reset(){
+  token++;
+  if(S){
+    try{ S.flip && S.flip.destroy(); }catch(e){}
+    try{ S.task && S.task.destroy(); }catch(e){}
+    try{ S.pdf && S.pdf.destroy(); }catch(e){}
+    S.pages.forEach(p=>p.el.replaceChildren());
+    S=null;
+  }
+  $("slot").replaceChildren(); $("slot").removeAttribute("style");
+  if(document.fullscreenElement) document.exitFullscreen().catch(()=>{});
+  $("file").value=""; $("zl").textContent="100%";
+}
+function home(){ reset(); showErr(""); view("upload"); }
+
+/* =========================================================
+   Event wiring
+   ========================================================= */
+const drop=$("drop"), fileIn=$("file");
+$("choose").onclick=e=>{ e.stopPropagation(); fileIn.click(); };
+drop.onclick=()=>fileIn.click();
+drop.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); fileIn.click(); } };
+fileIn.onchange=()=>{ if(fileIn.files[0]) openFile(fileIn.files[0]); };
+["dragenter","dragover"].forEach(t=>drop.addEventListener(t,e=>{ e.preventDefault(); drop.classList.add("over"); }));
+["dragleave","drop"].forEach(t=>drop.addEventListener(t,e=>{ e.preventDefault(); drop.classList.remove("over"); }));
+drop.addEventListener("drop",e=>{ const f=e.dataTransfer.files[0]; if(f) openFile(f); });
+["dragover","drop"].forEach(t=>window.addEventListener(t,e=>{ if(!drop.contains(e.target)) e.preventDefault(); })); // don't navigate away on stray drops
+$("cancel").onclick=home; $("back").onclick=home;
+$("next").onclick=next; $("prev").onclick=prev;
+$("zi").onclick=()=>setZoom(S.zoom+.2); $("zo").onclick=()=>setZoom(S.zoom-.2);
+$("fs").onclick=toggleFs; document.addEventListener("fullscreenchange",()=>{ fsState(); refit(); });
+$("pin").addEventListener("keydown",e=>{ e.stopPropagation(); if(e.key==="Enter"){ jump(); e.target.blur(); } });
+$("pin").addEventListener("blur",()=>{ if(S) $("pin").value=S.cur+1; });
+document.addEventListener("keydown",e=>{
+  if(!S||!S.flip||$("reader").hidden) return;
+  if(e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight"){ e.preventDefault(); next(); }
+  else if(e.key==="ArrowLeft"){ e.preventDefault(); prev(); }
+});
+new ResizeObserver(()=>refit()).observe($("stage"));
+window.addEventListener("beforeunload",()=>{ try{ reset(); }catch(e){} });
+view("upload");
+</script>
+</body>
+</html>
