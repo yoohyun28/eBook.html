@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="ko">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Report to Ebook</title>
+<title>P4 최종 보고서 · 전자책</title>
 <style>
 :root{--bg:#F3F4F6;--card:#fff;--text:#1F2937;--sub:#6B7280;--line:#E5E7EB;--blue:#2563EB;--blue-d:#1D4ED8;--err:#B91C1C}
 *{box-sizing:border-box}
@@ -118,6 +118,8 @@ h1{font-size:clamp(28px,5vw,40px);margin:0 0 8px;letter-spacing:-.02em}
    Constants & state
    ========================================================= */
 const MAX_BYTES = 50*1024*1024, MAX_PAGES = 200, NEAR = 3;
+// Netlify에 배포되는 기본 보고서. index.html 기준 상대 경로를 유지하세요.
+const DEFAULT_PDF_PATH = "./assets/reports/P4_final_report.pdf";
 const PDF_BASE = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/";
 const $ = id => document.getElementById(id);
 const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -340,7 +342,28 @@ document.addEventListener("keydown",e=>{
 });
 new ResizeObserver(()=>refit()).observe($("stage"));
 window.addEventListener("beforeunload",()=>{ try{ reset(); }catch(e){} });
-view("upload");
+
+// 접속 시 기본 보고서를 자동으로 연다. 파일이 없거나 읽기 실패하면 업로드 화면을 남긴다.
+async function autoOpenDefaultReport(){
+  view("loader");
+  $("lfn").textContent = "P4_final_report.pdf";
+  stageMsg("기본 보고서를 불러오는 중…");
+  try {
+    const response = await fetch(DEFAULT_PDF_PATH, {cache:"no-cache"});
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    const blob = await response.blob();
+    if (!blob.size) throw new Error("Empty PDF");
+    // 기존 파일 선택 로직을 그대로 재사용하므로 페이지 넘김과 렌더링은 동일하게 동작.
+    const file = new File([blob], "P4_final_report.pdf", {type:"application/pdf"});
+    await openFile(file);
+  } catch (e) {
+    console.warn("기본 PDF 자동 불러오기 실패", e);
+    home();
+    showErr("기본 보고서를 자동으로 열지 못했습니다. assets/reports/P4_final_report.pdf 파일을 확인하거나 아래에서 PDF를 직접 선택하세요.");
+  }
+}
+
+autoOpenDefaultReport();
 </script>
 </body>
 </html>
